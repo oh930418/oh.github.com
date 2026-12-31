@@ -34,6 +34,8 @@
     }
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+    .ver-tag { font-size: 10.5px; color: #6b7280; font-weight: 500; margin-left: 5px; vertical-align: middle; }
+    .ver-tag.ok::after { content: " ·"; color: #22c55e; }
     .session-badge {
       font-size: 12px; color: var(--muted); background: var(--card-2);
       padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border);
@@ -205,6 +207,7 @@
 <header>
   <div class="top-row">
     <div class="title">5분할 운동 로그</div>
+    <div class="title">5분할 운동 로그<span id="appVer" class="ver-tag">v1.2</span></div>
     <div id="sessionBadge" class="session-badge">대기 중</div>
   </div>
   <div class="tabs">
@@ -328,6 +331,17 @@
     <button onclick="resetRestBar()">리셋</button>
   </div>
 </div>
+
+<script>
+  window.addEventListener('error', function (e) {
+    var box = document.getElementById('storageWarn');
+    if (box) {
+      box.style.display = 'block';
+      box.textContent = 'JS 오류: ' + (e.message || e.type) + (e.lineno ? ' (줄 ' + e.lineno + ')' : '');
+    }
+  });
+</script>
+
 
 <script>
 const STORAGE_KEY = 'workout_log_v1_data';
@@ -574,6 +588,9 @@ function init() {
   }
   renderAll();
   startRestTicker();
+  
+  var verEl = document.getElementById('appVer');
+  if (verEl) verEl.classList.add('ok');
 }
 
 function renderAll() {
