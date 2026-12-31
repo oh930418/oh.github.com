@@ -79,13 +79,25 @@
     .row > * { flex: 1; min-width: 0; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
     label.field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
-    input[type="number"], input[type="text"], textarea {
+    input[type="number"], input[type="text"], input[type="password"], input[type="url"], textarea {
       width: 100%; background: var(--bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px;
       padding: 9px 8px; font-size: 14.5px; outline: none;
     }
     input:focus, textarea:focus { border-color: var(--accent); }
     textarea { min-height: 120px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; resize: vertical; }
+
+    .check-inline {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text);
+      margin: 8px 0 10px; cursor: pointer;
+    }
+    .check-inline input { width: 17px; height: 17px; accent-color: var(--accent); }
+
+    .sync-status {
+      font-size: 12px; color: var(--muted); margin-top: 8px; min-height: 18px;
+    }
+    .sync-status.ok { color: var(--ok); }
+    .sync-status.err { color: #fca5a5; }
 
     .toggle-row {
       display: flex; justify-content: space-between; align-items: center;
@@ -158,7 +170,7 @@
     }
     .secondary-btn {
       width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
-      padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+      padding: 11px; border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer;
     }
     .danger-btn {
       background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35);
@@ -207,13 +219,13 @@
 
 <header>
   <div class="top-row">
-    <div class="title">5분할 운동 로그<span id="appVer" class="ver-tag">v1.3</span></div>
+    <div class="title">5분할 운동 로그<span id="appVer" class="ver-tag">v1.4</span></div>
     <div id="sessionBadge" class="session-badge">대기 중</div>
   </div>
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('workout', this)">오늘 운동</button>
     <button class="tab-btn" onclick="switchTab('history', this)">기록 보기</button>
-    <button class="tab-btn" onclick="switchTab('gemini', this)">제미나이 연동</button>
+    <button class="tab-btn" onclick="switchTab('gemini', this)">연동 · 백업</button>
   </div>
 </header>
 
@@ -231,8 +243,8 @@
     <div class="split-bar" id="splitBar"></div>
 
     <div id="deadliftToggleWrap" class="toggle-row" style="display:none;">
-      <span>등 1번 종목 (격주)</span>
-      <button id="deadliftToggleBtn" class="switch-btn" onclick="toggleDeadliftWeek()">데드리프트 주</button>
+      <span>등 격주 구성</span>
+      <button id="deadliftToggleBtn" class="switch-btn" onclick="toggleDeadliftWeek()">데드 주</button>
     </div>
 
     <div class="card">
@@ -284,12 +296,12 @@
     </div>
   </section>
 
-  <!-- 3. 제미나이 연동 & 백업 탭 -->
+  <!-- 3. 연동 & 백업 탭 -->
   <section id="tab-gemini" class="section">
     <div class="card">
       <div class="card-title"><span>1. 제미나이 분석용 리포트 복사</span></div>
       <p style="font-size:13px; color:var(--muted); margin:0 0 10px;">
-        최근 운동 기록(수면 점수·시간, 체중, 볼륨, e1RM, 휴식 비중, 커스텀 종목 설명)과 다음 주 JSON 출력 지시문을 한 번에 생성·복사합니다.
+        최근 운동 기록(수면·체중·볼륨·e1RM·휴식 비중·5kg 단위 제약·커스텀 종목 설명)과 다음 주 JSON 출력 지시문을 복사합니다.
       </p>
       <div class="row" style="margin-bottom:8px;">
         <label class="field">포함할 최근 기록 수
@@ -303,14 +315,38 @@
     <div class="card">
       <div class="card-title"><span>2. 제미나이 다음 주 계획 JSON 적용</span></div>
       <p style="font-size:13px; color:var(--muted); margin:0 0 8px;">
-        제미나이가 응답 끝에 준 JSON 블록을 그대로 붙여넣고 적용하면, 다음 주 루틴·목표 무게·세트와 워밍업이 자동 세팅됩니다.
+        제미나이가 응답 끝에 준 JSON 블록을 붙여넣고 적용하면, 다음 주 루틴·목표 무게·세트와 5kg/2kg 단위 워밍업이 자동 세팅됩니다.
       </p>
       <textarea id="planJsonInput" placeholder='{"weekNote": "...", "routines": { ... }}'></textarea>
       <button class="primary-btn" style="margin-top:8px;" onclick="applyGeminiPlan()">다음 주 계획 적용하기</button>
     </div>
 
     <div class="card">
-      <div class="card-title"><span>데이터 백업 / 복원 / 루틴 초기화</span></div>
+      <div class="card-title">
+        <span>3. 구글 시트 연동 (내 폰에만 설정 저장)</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label class="field">Apps Script 웹 앱 URL
+          <input type="url" id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+        </label>
+        <label class="field">비밀 키 (SECRET_KEY)
+          <input type="password" id="sheetKeyInput" placeholder="스크립트 첫 줄에 넣은 비밀번호" />
+        </label>
+      </div>
+      <label class="check-inline">
+        <input type="checkbox" id="sheetAutoSync" checked />
+        <span>운동 저장·삭제 시 구글 시트에 자동 반영</span>
+      </label>
+      <button class="primary-btn" onclick="saveAndTestSheet()">설정 저장 &amp; 연결 테스트</button>
+      <div class="row" style="margin-top:8px;">
+        <button class="secondary-btn" onclick="pushAllToSheet()">시트로 전체 올리기</button>
+        <button class="secondary-btn" onclick="pullFromSheet()">시트에서 불러오기</button>
+      </div>
+      <div id="syncStatus" class="sync-status"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>4. 파일 백업 / 복원 / 루틴 초기화</span></div>
       <div class="row" style="margin-bottom:8px;">
         <button class="secondary-btn" onclick="downloadBackup()">백업 파일 저장</button>
         <button class="secondary-btn" onclick="document.getElementById('backupFile').click()">백업 불러오기</button>
@@ -345,7 +381,8 @@
 
 <script>
 const STORAGE_KEY = 'workout_log_v1_data';
-const SCHEMA_VERSION = 2;
+const SYNC_CFG_KEY = 'workout_log_v1_sync_cfg';
+const SCHEMA_VERSION = 3;
 const CODE_FENCE = String.fromCharCode(96, 96, 96);
 
 const SPLIT_LABELS = {
@@ -363,35 +400,39 @@ const CUSTOM_EXERCISE_NOTES = {
     '비교적 가벼운 무게로 15회 수행 후 팔을 내리지 않은 상태로 20초 유지·휴식하고 15회, 다시 20초 후 15회(총 45회)를 1세트로 진행하는 등척성 유지형 레스트-포즈 방식 (입력 횟수는 3라운드 합산치)'
 };
 
+// step: 바벨·스미스·머신 = 5kg (최소 원판 2.5kg 양쪽), 덤벨 = 2kg
 const DEFAULT_ROUTINES = {
   chest: {
     core: [
-      { name: '벤치프레스', tier: 'heavy', sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 },
-      { name: '딥스', tier: 'medium', sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 }
+      { name: '벤치프레스', tier: 'heavy', step: 5, sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 },
+      { name: '딥스', tier: 'medium', step: 5, sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 }
     ],
     optional: [
-      { name: '인클라인 벤치프레스', tier: 'medium', sets: 3, targetWeight: 70, targetReps: 8, restSec: 120 },
-      { name: '플라이머신', tier: 'isolation', sets: 3, targetWeight: 50, targetReps: 12, restSec: 90 },
-      { name: '시티드 스미스머신 트라이셉스 익스텐션', tier: 'isolation', sets: 3, targetWeight: 30, targetReps: 10, restSec: 90 },
-      { name: '케이블 푸시다운', tier: 'isolation', sets: 3, targetWeight: 25, targetReps: 12, restSec: 90 }
+      { name: '인클라인 벤치프레스', tier: 'medium', step: 5, sets: 3, targetWeight: 70, targetReps: 8, restSec: 120 },
+      { name: '플라이머신', tier: 'isolation', step: 5, sets: 3, targetWeight: 50, targetReps: 12, restSec: 90 },
+      { name: '시티드 스미스머신 트라이셉스 익스텐션', tier: 'isolation', step: 5, sets: 3, targetWeight: 30, targetReps: 10, restSec: 90 },
+      { name: '케이블 푸시다운', tier: 'isolation', step: 5, sets: 3, targetWeight: 25, targetReps: 12, restSec: 90 }
     ]
   },
   back: {
     core: [
-      { name: '데드리프트', tier: 'heavy', sets: 4, targetWeight: 120, targetReps: 5, restSec: 180, onlyWhenDeadlift: true },
-      { name: '바벨로우', tier: 'heavy', sets: 4, targetWeight: 70, targetReps: 8, restSec: 120, onlyWhenNoDeadlift: true },
-      { name: '풀업', tier: 'medium', sets: 4, targetWeight: 0, targetReps: 8, restSec: 120 },
-      { name: '원암 덤벨로우', tier: 'medium', sets: 4, targetWeight: 24, targetReps: 10, restSec: 90 },
-      { name: '시티드 로우머신', tier: 'medium', sets: 4, targetWeight: 55, targetReps: 10, restSec: 90 }
+      // 데드 주: 1. 데드리프트 -> 2. 풀업 -> 3. 원암 덤벨로우 -> 4. 시티드 로우머신
+      // 바벨로우 주: 1. 풀업 -> 2. 바벨로우 -> 3. 원암 덤벨로우 -> 4. 시티드 로우머신
+      { name: '데드리프트', tier: 'heavy', step: 5, sets: 4, targetWeight: 120, targetReps: 5, restSec: 180, onlyWhenDeadlift: true },
+      { name: '풀업', tier: 'medium', step: 5, sets: 4, targetWeight: 0, targetReps: 8, restSec: 120 },
+      { name: '바벨로우', tier: 'heavy', step: 5, sets: 4, targetWeight: 70, targetReps: 8, restSec: 120, onlyWhenNoDeadlift: true },
+      { name: '원암 덤벨로우', tier: 'medium', step: 2, sets: 4, targetWeight: 24, targetReps: 10, restSec: 90 },
+      { name: '시티드 로우머신', tier: 'medium', step: 5, sets: 4, targetWeight: 55, targetReps: 10, restSec: 90 }
     ],
     optional: []
   },
   shoulders: {
     core: [
-      { name: '스미스머신 숄더프레스', tier: 'heavy', sets: 4, targetWeight: 50, targetReps: 8, restSec: 150 },
+      { name: '스미스머신 숄더프레스', tier: 'heavy', step: 5, sets: 4, targetWeight: 50, targetReps: 8, restSec: 150 },
       {
         name: '숄더프레스 머신',
         tier: 'isolation',
+        step: 5,
         sets: 3,
         targetWeight: 25,
         targetReps: 45,
@@ -399,11 +440,11 @@ const DEFAULT_ROUTINES = {
         skipE1rm: true,
         note: '15회 + 팔 안 내리고 20초 × 3라운드 = 1세트 (총합 횟수 입력)'
       },
-      { name: '사이드레터럴레이즈', tier: 'isolation', sets: 4, targetWeight: 10, targetReps: 15, restSec: 60 },
-      { name: '리버스 플라이', tier: 'isolation', sets: 4, targetWeight: 35, targetReps: 15, restSec: 60 }
+      { name: '사이드레터럴레이즈', tier: 'isolation', step: 2, sets: 4, targetWeight: 10, targetReps: 15, restSec: 60 },
+      { name: '리버스 플라이', tier: 'isolation', step: 5, sets: 4, targetWeight: 35, targetReps: 15, restSec: 60 }
     ],
     optional: [
-      { name: '스탠딩 숄더프레스', tier: 'heavy', sets: 4, targetWeight: 45, targetReps: 6, restSec: 150 }
+      { name: '스탠딩 숄더프레스', tier: 'heavy', step: 5, sets: 4, targetWeight: 45, targetReps: 6, restSec: 150 }
     ]
   },
   legs: {
@@ -411,6 +452,7 @@ const DEFAULT_ROUTINES = {
       {
         name: '이너타이',
         tier: 'isolation',
+        step: 5,
         warmupOnly: true,
         sets: 2,
         targetWeight: 30,
@@ -421,6 +463,7 @@ const DEFAULT_ROUTINES = {
       {
         name: '아웃타이',
         tier: 'isolation',
+        step: 5,
         warmupOnly: true,
         sets: 2,
         targetWeight: 30,
@@ -428,23 +471,23 @@ const DEFAULT_ROUTINES = {
         restSec: 45,
         note: '중둔근 예열 웜업 (실패 지점 전 가볍게 · W탭 시 본세트 전환)'
       },
-      { name: '스쿼트', tier: 'heavy', sets: 4, targetWeight: 90, targetReps: 5, restSec: 180 },
-      { name: '힙스러스트', tier: 'medium', sets: 4, targetWeight: 70, targetReps: 10, restSec: 120 },
-      { name: '레그익스텐션', tier: 'isolation', sets: 3, targetWeight: 45, targetReps: 12, restSec: 90 },
-      { name: '레그컬', tier: 'isolation', sets: 3, targetWeight: 35, targetReps: 12, restSec: 90 }
+      { name: '스쿼트', tier: 'heavy', step: 5, sets: 4, targetWeight: 90, targetReps: 5, restSec: 180 },
+      { name: '힙스러스트', tier: 'medium', step: 5, sets: 4, targetWeight: 70, targetReps: 10, restSec: 120 },
+      { name: '레그익스텐션', tier: 'isolation', step: 5, sets: 3, targetWeight: 45, targetReps: 12, restSec: 90 },
+      { name: '레그컬', tier: 'isolation', step: 5, sets: 3, targetWeight: 35, targetReps: 12, restSec: 90 }
     ],
     optional: [
-      { name: '레그프레스', tier: 'heavy', sets: 4, targetWeight: 140, targetReps: 10, restSec: 150 }
+      { name: '레그프레스', tier: 'heavy', step: 5, sets: 4, targetWeight: 140, targetReps: 10, restSec: 150 }
     ]
   },
   arms: {
     core: [
-      { name: '바벨컬', tier: 'medium', sets: 4, targetWeight: 30, targetReps: 10, restSec: 90 },
-      { name: '라트익', tier: 'medium', sets: 4, targetWeight: 25, targetReps: 10, restSec: 90 },
-      { name: '케이블 푸시다운', tier: 'isolation', sets: 3, targetWeight: 25, targetReps: 12, restSec: 60 },
-      { name: '덤벨컬(뉴트럴그립)', tier: 'isolation', sets: 3, targetWeight: 12, targetReps: 12, restSec: 60 },
-      { name: '인클라인 덤벨컬', tier: 'isolation', sets: 3, targetWeight: 10, targetReps: 12, restSec: 60 },
-      { name: '시티드 스미스머신 트라이셉스 익스텐션', tier: 'isolation', sets: 3, targetWeight: 30, targetReps: 10, restSec: 90 }
+      { name: '바벨컬', tier: 'medium', step: 5, sets: 4, targetWeight: 30, targetReps: 10, restSec: 90 },
+      { name: '라트익', tier: 'medium', step: 5, sets: 4, targetWeight: 25, targetReps: 10, restSec: 90 },
+      { name: '케이블 푸시다운', tier: 'isolation', step: 5, sets: 3, targetWeight: 25, targetReps: 12, restSec: 60 },
+      { name: '덤벨컬(뉴트럴그립)', tier: 'isolation', step: 2, sets: 3, targetWeight: 12, targetReps: 12, restSec: 60 },
+      { name: '인클라인 덤벨컬', tier: 'isolation', step: 2, sets: 3, targetWeight: 10, targetReps: 12, restSec: 60 },
+      { name: '시티드 스미스머신 트라이셉스 익스텐션', tier: 'isolation', step: 5, sets: 3, targetWeight: 30, targetReps: 10, restSec: 90 }
     ],
     optional: []
   }
@@ -474,21 +517,31 @@ function safeSet(key, val) {
 }
 
 let appData = loadData();
+let syncCfg = loadSyncCfg();
 let restInterval = null;
+
+function loadSyncCfg() {
+  const raw = safeGet(SYNC_CFG_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (e) {}
+  }
+  return { url: '', key: '', autoSync: true };
+}
+
+function saveSyncCfg() {
+  safeSet(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+}
 
 function loadData() {
   const raw = safeGet(STORAGE_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      // v1 -> v2 마이그레이션: 기존 운동 기록은 유지하고 루틴만 최신화
       if ((parsed.schemaVersion || 1) < SCHEMA_VERSION) {
         parsed.routines = JSON.parse(JSON.stringify(DEFAULT_ROUTINES));
         parsed.schemaVersion = SCHEMA_VERSION;
         const hasChecked = parsed.draft && parsed.draft.exercises && parsed.draft.exercises.some(e => e.sets.some(s => s.done));
-        if (!hasChecked) {
-          parsed.draft = null;
-        }
+        if (!hasChecked) parsed.draft = null;
       }
       return parsed;
     } catch (e) {}
@@ -507,42 +560,56 @@ function persist() {
   safeSet(STORAGE_KEY, JSON.stringify(appData));
 }
 
-function roundTo2_5(val) {
-  return Math.max(0, Math.round(val / 2.5) * 2.5);
+function roundToStep(val, step) {
+  const unit = Number(step) || 5;
+  return Math.max(0, Math.round(val / unit) * unit);
 }
 
 function buildWarmups(ex, isFirstMain) {
   const w = Number(ex.targetWeight) || 0;
   const tier = ex.tier || 'medium';
+  const step = Number(ex.step) || 5;
   const warmups = [];
 
   if (ex.warmupOnly) return warmups;
 
   if (w === 0) {
     if (isFirstMain) {
-      warmups.push({ isWarmup: true, weight: 0, reps: Math.max(5, Math.floor((ex.targetReps || 8) * 0.6)), done: false });
+      warmups.push({ isWarmup: true, weight: 0, reps: Math.max(4, Math.floor((ex.targetReps || 8) * 0.55)), done: false });
     }
     return warmups;
   }
 
   if (tier === 'heavy') {
     if (isFirstMain) {
-      warmups.push({ isWarmup: true, weight: Math.min(20, roundTo2_5(w * 0.3)), reps: 10, done: false });
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.55), reps: 6, done: false });
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.78), reps: 3, done: false });
+      const w1 = step === 5 && w >= 40 ? 20 : roundToStep(w * 0.35, step);
+      const w2 = roundToStep(w * 0.55, step);
+      const w3 = roundToStep(w * 0.78, step);
+      const seen = new Set();
+      [[w1, 10], [w2, 6], [w3, 3]].forEach(([wt, rp]) => {
+        if (wt < w && !seen.has(wt)) {
+          seen.add(wt);
+          warmups.push({ isWarmup: true, weight: wt, reps: rp, done: false });
+        }
+      });
     } else {
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.6), reps: 6, done: false });
+      const w1 = roundToStep(w * 0.6, step);
+      if (w1 < w) warmups.push({ isWarmup: true, weight: w1, reps: 6, done: false });
     }
   } else if (tier === 'medium') {
     if (isFirstMain) {
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.5), reps: 10, done: false });
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.75), reps: 5, done: false });
+      const w1 = roundToStep(w * 0.5, step);
+      const w2 = roundToStep(w * 0.75, step);
+      if (w1 < w) warmups.push({ isWarmup: true, weight: w1, reps: 10, done: false });
+      if (w2 < w && w2 !== w1) warmups.push({ isWarmup: true, weight: w2, reps: 5, done: false });
     } else {
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.6), reps: 6, done: false });
+      const w1 = roundToStep(w * 0.6, step);
+      if (w1 < w) warmups.push({ isWarmup: true, weight: w1, reps: 6, done: false });
     }
   } else if (tier === 'isolation') {
     if (isFirstMain) {
-      warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.55), reps: 12, done: false });
+      const w1 = roundToStep(w * 0.55, step);
+      if (w1 < w) warmups.push({ isWarmup: true, weight: w1, reps: 12, done: false });
     }
   }
   return warmups;
@@ -550,6 +617,7 @@ function buildWarmups(ex, isFirstMain) {
 
 function createExerciseInstance(template, isFirstMain) {
   const count = template.sets || 3;
+  const step = Number(template.step) || 5;
   if (template.warmupOnly) {
     const warmupSets = [];
     for (let i = 0; i < count; i++) {
@@ -563,6 +631,7 @@ function createExerciseInstance(template, isFirstMain) {
     return {
       name: template.name,
       tier: template.tier || 'isolation',
+      step,
       restSec: template.restSec || 45,
       skipE1rm: Boolean(template.skipE1rm),
       note: template.note || '',
@@ -583,6 +652,7 @@ function createExerciseInstance(template, isFirstMain) {
   return {
     name: template.name,
     tier: template.tier || 'medium',
+    step,
     restSec: template.restSec || 90,
     skipE1rm: Boolean(template.skipE1rm),
     note: template.note || '',
@@ -598,7 +668,6 @@ function createDraftForSplit(splitKey) {
     return true;
   });
 
-  // 웜업 전용 종목(예: 이너타이/아웃타이)이 앞에 있더라도 첫 본운동(예: 스쿼트)에 정식 워밍업을 부여
   let firstMainAssigned = false;
   const exercises = coreList.map(ex => {
     let isFirstMain = false;
@@ -668,10 +737,27 @@ function init() {
     if (!hasChecked) appData.draft.date = getTodayStr();
   }
   persist();
+  renderSyncInputs();
   renderAll();
   startRestTicker();
   var verEl = document.getElementById('appVer');
   if (verEl) verEl.classList.add('ok');
+}
+
+function renderSyncInputs() {
+  document.getElementById('sheetUrlInput').value = syncCfg.url || '';
+  document.getElementById('sheetKeyInput').value = syncCfg.key || '';
+  document.getElementById('sheetAutoSync').checked = syncCfg.autoSync !== false;
+  if (syncCfg.url && syncCfg.key) {
+    setSyncStatus('구글 시트 연동 설정됨', 'ok');
+  }
+}
+
+function setSyncStatus(msg, cls) {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'sync-status' + (cls ? ' ' + cls : '');
 }
 
 function renderAll() {
@@ -708,7 +794,7 @@ function renderSplitBar() {
   const dlBtn = document.getElementById('deadliftToggleBtn');
   if (appData.draft.split === 'back') {
     dlWrap.style.display = 'flex';
-    dlBtn.textContent = appData.deadliftWeek ? '데드리프트 주 (1번 데드)' : '비-데드 주 (1번 바벨로우)';
+    dlBtn.textContent = appData.deadliftWeek ? '데드 주 (1.데드→2.풀업)' : '바벨로우 주 (1.풀업→2.로우)';
     dlBtn.className = 'switch-btn ' + (appData.deadliftWeek ? 'on' : '');
   } else {
     dlWrap.style.display = 'none';
@@ -805,7 +891,7 @@ function renderExercises() {
       return `
         <div class="set-row ${s.done ? 'done' : ''}">
           <div class="set-tag ${s.isWarmup ? 'warmup' : ''}" onclick="toggleWarmupTag(${exIdx},${sIdx})">${tag}</div>
-          <input type="number" step="0.5" value="${s.weight}" onchange="updateSetVal(${exIdx},${sIdx},'weight',this.value)" />
+          <input type="number" step="any" value="${s.weight}" onchange="updateSetVal(${exIdx},${sIdx},'weight',this.value)" />
           <input type="number" value="${s.reps}" onchange="updateSetVal(${exIdx},${sIdx},'reps',this.value)" />
           <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${exIdx},${sIdx})">✓</button>
           <button class="del-btn" onclick="removeSet(${exIdx},${sIdx})">×</button>
@@ -818,7 +904,7 @@ function renderExercises() {
         <div class="ex-header">
           <div>
             <div class="ex-name">${exIdx + 1}. ${ex.name}</div>
-            <div class="ex-meta">목표 휴식 ${ex.restSec}초 · 본볼륨 ${stats.vol.toLocaleString()}kg${stats.bestE1rm > 0 ? ` · e1RM ${stats.bestE1rm}kg` : ''}</div>
+            <div class="ex-meta">단위 ${ex.step || 5}kg · 휴식 ${ex.restSec}초 · 본볼륨 ${stats.vol.toLocaleString()}kg${stats.bestE1rm > 0 ? ` · e1RM ${stats.bestE1rm}kg` : ''}</div>
             ${ex.note ? `<div class="ex-note">${ex.note}</div>` : ''}
           </div>
           <div class="ex-actions">
@@ -870,7 +956,7 @@ function addCustomExercise() {
   const name = inp.value.trim();
   if (!name) return;
   const isFirstMain = appData.draft.exercises.length === 0;
-  appData.draft.exercises.push(createExerciseInstance({ name, tier: 'medium', sets: 3, targetWeight: 20, targetReps: 10, restSec: 90 }, isFirstMain));
+  appData.draft.exercises.push(createExerciseInstance({ name, tier: 'medium', step: 5, sets: 3, targetWeight: 20, targetReps: 10, restSec: 90 }, isFirstMain));
   inp.value = '';
   persist();
   renderExercises();
@@ -891,8 +977,8 @@ function toggleWarmupTag(exIdx, sIdx) {
 
 function addSet(exIdx, isWarmup) {
   const ex = appData.draft.exercises[exIdx];
+  const step = Number(ex.step) || 5;
   if (isWarmup) {
-    // 본세트 시작 위치 바로 앞(기존 워밍업 줄의 맨 끝, 워밍업이 없으면 맨 위)에 삽입
     let insertIdx = ex.sets.findIndex(s => !s.isWarmup);
     if (insertIdx === -1) insertIdx = ex.sets.length;
 
@@ -902,7 +988,7 @@ function addSet(exIdx, isWarmup) {
       weight = ex.sets[insertIdx - 1].weight;
       reps = ex.sets[insertIdx - 1].reps;
     } else if (ex.sets.length > 0) {
-      weight = roundTo2_5((Number(ex.sets[0].weight) || 0) * 0.5);
+      weight = roundToStep((Number(ex.sets[0].weight) || 0) * 0.5, step);
       reps = 10;
     }
     ex.sets.splice(insertIdx, 0, { isWarmup: true, weight, reps, done: false });
@@ -1035,6 +1121,14 @@ function updateRestBarUI() {
   }
 }
 
+function getAppMetaForSync() {
+  return {
+    routines: appData.routines,
+    weekNote: appData.weekNote,
+    deadliftWeek: appData.deadliftWeek
+  };
+}
+
 function finishWorkout() {
   const doneExercises = appData.draft.exercises
     .map(ex => ({
@@ -1093,7 +1187,26 @@ function finishWorkout() {
 
   persist();
   renderAll();
-  showToast('운동 기록이 저장되었습니다!');
+
+  if (syncCfg.url && syncCfg.key && syncCfg.autoSync !== false) {
+    showToast('로컬 저장 완료 · 구글 시트 전송 중...');
+    sheetPost({ action: 'saveRecord', record, meta: getAppMetaForSync() })
+      .then(res => {
+        if (res.ok) {
+          showToast('운동 저장 + 구글 시트 동기화 완료!');
+          setSyncStatus('최근 자동 저장: ' + new Date().toLocaleTimeString(), 'ok');
+        } else {
+          showToast('로컬 저장됨 (시트 오류: ' + (res.error || '실패') + ')');
+          setSyncStatus('전송 오류: ' + (res.error || '알 수 없음'), 'err');
+        }
+      })
+      .catch(() => {
+        showToast('로컬 저장됨 (시트 연결 실패 · 나중에 전체 올리기 이용)');
+        setSyncStatus('네트워크 오류로 시트 전송 실패', 'err');
+      });
+  } else {
+    showToast('운동 기록이 저장되었습니다!');
+  }
 }
 
 function resetCurrentWorkout(btn) {
@@ -1162,10 +1275,18 @@ function renderHistory() {
 
 function deleteHistory(idx, btn) {
   if (!requireSecondTap(btn, '확인?', '삭제')) return;
-  appData.history.splice(idx, 1);
+  const removed = appData.history.splice(idx, 1)[0];
   persist();
   renderHistory();
-  showToast('선택한 기록을 삭제했습니다.');
+  if (removed && syncCfg.url && syncCfg.key && syncCfg.autoSync !== false) {
+    sheetPost({ action: 'deleteRecord', id: removed.id })
+      .then(res => {
+        showToast(res.ok ? '기록 삭제 + 시트에서도 삭제됨' : '로컬 삭제됨 (시트 삭제 실패)');
+      })
+      .catch(() => showToast('로컬 삭제됨 (시트 연결 실패)'));
+  } else {
+    showToast('선택한 기록을 삭제했습니다.');
+  }
 }
 
 function clearAllHistory(btn) {
@@ -1173,9 +1294,110 @@ function clearAllHistory(btn) {
   appData.history = [];
   persist();
   renderHistory();
-  showToast('모든 운동 기록을 삭제했습니다.');
+  showToast('로컬 기록 전체 삭제됨 (구글 시트 원본은 유지)');
 }
 
+// ===== 구글 시트 연동 함수 =====
+async function sheetGet(action) {
+  const sep = syncCfg.url.includes('?') ? '&' : '?';
+  const url = `${syncCfg.url}${sep}action=${encodeURIComponent(action)}&key=${encodeURIComponent(syncCfg.key)}`;
+  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  return await res.json();
+}
+
+async function sheetPost(payload) {
+  const body = Object.assign({ key: syncCfg.key }, payload);
+  const res = await fetch(syncCfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body),
+    redirect: 'follow'
+  });
+  return await res.json();
+}
+
+async function saveAndTestSheet() {
+  const url = document.getElementById('sheetUrlInput').value.trim();
+  const key = document.getElementById('sheetKeyInput').value.trim();
+  const autoSync = document.getElementById('sheetAutoSync').checked;
+  if (!url || !key) {
+    setSyncStatus('웹 앱 URL과 비밀 키를 모두 입력해 주세요.', 'err');
+    return;
+  }
+  syncCfg = { url, key, autoSync };
+  saveSyncCfg();
+  setSyncStatus('구글 시트 연결 확인 중...', '');
+  try {
+    const res = await sheetGet('ping');
+    if (res.ok) {
+      setSyncStatus(`연결 성공! 시트: ${res.sheetName}`, 'ok');
+      showToast('구글 시트 연결에 성공했습니다!');
+    } else {
+      setSyncStatus('연결 실패: ' + (res.error || '설정 확인 필요'), 'err');
+    }
+  } catch (e) {
+    setSyncStatus('연결 실패: 배포 시 액세스 권한을 "모든 사용자"로 했는지 확인해 주세요.', 'err');
+  }
+}
+
+async function pushAllToSheet() {
+  if (!syncCfg.url || !syncCfg.key) {
+    showToast('먼저 구글 시트 URL과 비밀 키를 저장해 주세요.');
+    return;
+  }
+  setSyncStatus('전체 기록을 시트로 올리는 중...', '');
+  try {
+    const res = await sheetPost({
+      action: 'pushAll',
+      records: appData.history,
+      meta: getAppMetaForSync()
+    });
+    if (res.ok) {
+      setSyncStatus(`시트 업로드 완료 (${res.count}건 + 루틴 설정)`, 'ok');
+      showToast(`구글 시트에 ${res.count}건 업로드 완료!`);
+    } else {
+      setSyncStatus('업로드 실패: ' + (res.error || '오류'), 'err');
+    }
+  } catch (e) {
+    setSyncStatus('업로드 중 네트워크 오류 발생', 'err');
+  }
+}
+
+async function pullFromSheet() {
+  if (!syncCfg.url || !syncCfg.key) {
+    showToast('먼저 구글 시트 URL과 비밀 키를 저장해 주세요.');
+    return;
+  }
+  setSyncStatus('시트에서 기록을 불러오는 중...', '');
+  try {
+    const res = await sheetGet('loadAll');
+    if (!res.ok) {
+      setSyncStatus('불러오기 실패: ' + (res.error || '오류'), 'err');
+      return;
+    }
+    const map = new Map();
+    appData.history.forEach(r => map.set(r.id, r));
+    (res.records || []).forEach(r => map.set(r.id, r));
+    appData.history = Array.from(map.values()).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+
+    if (res.meta && res.meta.routines) {
+      appData.routines = res.meta.routines;
+      if (res.meta.weekNote !== undefined) appData.weekNote = res.meta.weekNote;
+      if (res.meta.deadliftWeek !== undefined) appData.deadliftWeek = res.meta.deadliftWeek;
+      const hasChecked = appData.draft.exercises.some(e => e.sets.some(s => s.done));
+      if (!hasChecked) appData.draft = createDraftForSplit(appData.draft.split);
+    }
+
+    persist();
+    renderAll();
+    setSyncStatus(`시트 동기화 완료 (총 ${appData.history.length}건)`, 'ok');
+    showToast(`구글 시트에서 기록을 불러왔습니다!`);
+  } catch (e) {
+    setSyncStatus('불러오기 중 네트워크 오류 발생', 'err');
+  }
+}
+
+// ===== 제미나이 리포트 =====
 function copyTextSafe(text) {
   const preview = document.getElementById('reportPreview');
   preview.value = text;
@@ -1210,7 +1432,8 @@ function copyGeminiReport() {
   }
 
   let md = `[운동 기록 분석 및 다음 주 루틴 추천 요청]\n`;
-  md += `- 분할: 5분할 (가슴/등/어깨/하체/팔), 등 데드리프트/바벨로우 격주 진행\n`;
+  md += `- 분할: 5분할 (가슴/등/어깨/하체/팔), 등 데드리프트 주(1.데드→2.풀업) / 바벨로우 주(1.풀업→2.바벨로우) 격주 진행\n`;
+  md += `- 헬스장 무게 제약 (필수 준수): 최소 원판이 2.5kg이므로 바벨·스미스머신·머신 종목은 5kg 단위로만 증량 가능 (덤벨은 2kg 단위). 5kg 증량이 버거운 구간은 2.5kg 증량 대신 동일 무게에서 횟수·세트를 먼저 늘리는 이중 진행(Double Progression) 방식으로 추천할 것.\n`;
   md += `- 커스텀 종목 및 수행 방식 설명:\n`;
   Object.entries(CUSTOM_EXERCISE_NOTES).forEach(([k, v]) => {
     md += `  * ${k}: ${v}\n`;
@@ -1238,15 +1461,15 @@ function copyGeminiReport() {
   md += `\n---\n위 데이터를 바탕으로 다음 항목을 분석해줘:\n`;
   md += `1. 수면 점수·시간 수치 및 체중 변화와 퍼포먼스(볼륨·e1RM·자중운동)·휴식 비중의 상관관계\n`;
   md += `2. 다음 주 훈련 방향 (고중량 저반복 vs 저중량 고반복, 디로딩 필요 여부, 종목 추가/삭제/순서 조정)\n`;
-  md += `3. 마지막에 내 운동 앱에 바로 붙여넣을 수 있도록 아래 형식의 순수 JSON 코드 블록을 출력해줘 (tier는 heavy/medium/isolation 중 택1, 수정할 부위만 넣어도 됨):\n\n`;
+  md += `3. 마지막에 내 운동 앱에 바로 붙여넣을 수 있도록 아래 형식의 순수 JSON 코드 블록을 출력해줘 (바벨/스미스/머신 무게는 반드시 5kg 단위, 덤벨은 2kg 단위로 지정. tier는 heavy/medium/isolation 중 택1, 수정할 부위만 넣어도 됨):\n\n`;
   md += CODE_FENCE + 'json\n';
   md += JSON.stringify({
-    weekNote: "수면 평균 78점, 체중 79.5kg 기준: 벤치프레스 115kg 유지, 스쿼트 92.5kg 시도",
+    weekNote: "수면 평균 78점, 체중 79.5kg 기준: 벤치 115kg 유지, 스쿼트 90kg 6회 목표(이중 진행)",
     routines: {
       chest: {
         core: [
-          { name: "벤치프레스", tier: "heavy", sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 },
-          { name: "딥스", tier: "medium", sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 }
+          { name: "벤치프레스", tier: "heavy", step: 5, sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 },
+          { name: "딥스", tier: "medium", step: 5, sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 }
         ]
       }
     }
