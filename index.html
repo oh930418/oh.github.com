@@ -34,8 +34,8 @@
     }
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
-    .ver-tag { font-size: 10.5px; color: #6b7280; font-weight: 500; margin-left: 5px; vertical-align: middle; }
-    .ver-tag.ok::after { content: " ·"; color: #22c55e; }
+    .ver-tag { font-size: 10.5px; color: #6b7280; font-weight: 500; margin-left: 6px; vertical-align: middle; }
+    .ver-tag.ok::after { content: " ·"; color: var(--ok); }
     .session-badge {
       font-size: 12px; color: var(--muted); background: var(--card-2);
       padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border);
@@ -111,6 +111,7 @@
     .ex-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 8px; }
     .ex-name { font-size: 15.5px; font-weight: 700; }
     .ex-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .ex-note { font-size: 11.5px; color: #93c5fd; margin-top: 4px; }
     .ex-actions { display: flex; gap: 5px; flex-shrink: 0; }
     .mini-btn {
       background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
@@ -206,8 +207,7 @@
 
 <header>
   <div class="top-row">
-    <div class="title">5분할 운동 로그</div>
-    <div class="title">5분할 운동 로그<span id="appVer" class="ver-tag">v1.2</span></div>
+    <div class="title">5분할 운동 로그<span id="appVer" class="ver-tag">v1.3</span></div>
     <div id="sessionBadge" class="session-badge">대기 중</div>
   </div>
   <div class="tabs">
@@ -231,7 +231,7 @@
     <div class="split-bar" id="splitBar"></div>
 
     <div id="deadliftToggleWrap" class="toggle-row" style="display:none;">
-      <span>등 루틴 데드리프트 (격주)</span>
+      <span>등 1번 종목 (격주)</span>
       <button id="deadliftToggleBtn" class="switch-btn" onclick="toggleDeadliftWeek()">데드리프트 주</button>
     </div>
 
@@ -310,12 +310,13 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>데이터 전체 백업 / 복원 (JSON)</span></div>
-      <div class="row">
+      <div class="card-title"><span>데이터 백업 / 복원 / 루틴 초기화</span></div>
+      <div class="row" style="margin-bottom:8px;">
         <button class="secondary-btn" onclick="downloadBackup()">백업 파일 저장</button>
         <button class="secondary-btn" onclick="document.getElementById('backupFile').click()">백업 불러오기</button>
         <input type="file" id="backupFile" accept=".json" style="display:none;" onchange="importBackup(event)" />
       </div>
+      <button class="secondary-btn" onclick="resetRoutinesToDefault(this)">기본 루틴만 초기화 (운동 기록 유지)</button>
     </div>
   </section>
 </main>
@@ -342,9 +343,9 @@
   });
 </script>
 
-
 <script>
 const STORAGE_KEY = 'workout_log_v1_data';
+const SCHEMA_VERSION = 2;
 const CODE_FENCE = String.fromCharCode(96, 96, 96);
 
 const SPLIT_LABELS = {
@@ -357,7 +358,9 @@ const SPLIT_LABELS = {
 
 const CUSTOM_EXERCISE_NOTES = {
   '시티드 스미스머신 트라이셉스 익스텐션':
-    '앉아서 비하인드 숄더프레스 하듯이 수행하되, 그립을 더 좁게 잡고 양 팔꿈치를 모으듯 내려 삼두근에 집중하는 응용 동작'
+    '앉아서 비하인드 숄더프레스 하듯이 수행하되, 그립을 더 좁게 잡고 양 팔꿈치를 모으듯 내려 삼두근에 집중하는 응용 동작',
+  '숄더프레스 머신':
+    '비교적 가벼운 무게로 15회 수행 후 팔을 내리지 않은 상태로 20초 유지·휴식하고 15회, 다시 20초 후 15회(총 45회)를 1세트로 진행하는 등척성 유지형 레스트-포즈 방식 (입력 횟수는 3라운드 합산치)'
 };
 
 const DEFAULT_ROUTINES = {
@@ -375,34 +378,60 @@ const DEFAULT_ROUTINES = {
   },
   back: {
     core: [
-      { name: '데드리프트', tier: 'heavy', sets: 4, targetWeight: 120, targetReps: 5, restSec: 180, biweekly: true },
+      { name: '데드리프트', tier: 'heavy', sets: 4, targetWeight: 120, targetReps: 5, restSec: 180, onlyWhenDeadlift: true },
+      { name: '바벨로우', tier: 'heavy', sets: 4, targetWeight: 70, targetReps: 8, restSec: 120, onlyWhenNoDeadlift: true },
       { name: '풀업', tier: 'medium', sets: 4, targetWeight: 0, targetReps: 8, restSec: 120 },
       { name: '원암 덤벨로우', tier: 'medium', sets: 4, targetWeight: 24, targetReps: 10, restSec: 90 },
       { name: '시티드 로우머신', tier: 'medium', sets: 4, targetWeight: 55, targetReps: 10, restSec: 90 }
     ],
-    optional: [
-      { name: '바벨로우', tier: 'heavy', sets: 4, targetWeight: 70, targetReps: 8, restSec: 120 }
-    ]
+    optional: []
   },
   shoulders: {
     core: [
       { name: '스미스머신 숄더프레스', tier: 'heavy', sets: 4, targetWeight: 50, targetReps: 8, restSec: 150 },
-      { name: '사레레', tier: 'isolation', sets: 4, targetWeight: 10, targetReps: 15, restSec: 60 },
+      {
+        name: '숄더프레스 머신',
+        tier: 'isolation',
+        sets: 3,
+        targetWeight: 25,
+        targetReps: 45,
+        restSec: 120,
+        skipE1rm: true,
+        note: '15회 + 팔 안 내리고 20초 × 3라운드 = 1세트 (총합 횟수 입력)'
+      },
+      { name: '사이드레터럴레이즈', tier: 'isolation', sets: 4, targetWeight: 10, targetReps: 15, restSec: 60 },
       { name: '리버스 플라이', tier: 'isolation', sets: 4, targetWeight: 35, targetReps: 15, restSec: 60 }
     ],
     optional: [
-      { name: '스탠딩 숄더프레스', tier: 'heavy', sets: 4, targetWeight: 45, targetReps: 6, restSec: 150 },
-      { name: '숄더프레스 머신', tier: 'medium', sets: 4, targetWeight: 40, targetReps: 10, restSec: 120 }
+      { name: '스탠딩 숄더프레스', tier: 'heavy', sets: 4, targetWeight: 45, targetReps: 6, restSec: 150 }
     ]
   },
   legs: {
     core: [
+      {
+        name: '이너타이',
+        tier: 'isolation',
+        warmupOnly: true,
+        sets: 2,
+        targetWeight: 30,
+        targetReps: 15,
+        restSec: 45,
+        note: '고관절 예열 웜업 (실패 지점 전 가볍게 · W탭 시 본세트 전환)'
+      },
+      {
+        name: '아웃타이',
+        tier: 'isolation',
+        warmupOnly: true,
+        sets: 2,
+        targetWeight: 30,
+        targetReps: 15,
+        restSec: 45,
+        note: '중둔근 예열 웜업 (실패 지점 전 가볍게 · W탭 시 본세트 전환)'
+      },
       { name: '스쿼트', tier: 'heavy', sets: 4, targetWeight: 90, targetReps: 5, restSec: 180 },
       { name: '힙스러스트', tier: 'medium', sets: 4, targetWeight: 70, targetReps: 10, restSec: 120 },
       { name: '레그익스텐션', tier: 'isolation', sets: 3, targetWeight: 45, targetReps: 12, restSec: 90 },
-      { name: '레그컬', tier: 'isolation', sets: 3, targetWeight: 35, targetReps: 12, restSec: 90 },
-      { name: '이너타이', tier: 'isolation', sets: 3, targetWeight: 40, targetReps: 15, restSec: 60 },
-      { name: '아웃타이', tier: 'isolation', sets: 3, targetWeight: 40, targetReps: 15, restSec: 60 }
+      { name: '레그컬', tier: 'isolation', sets: 3, targetWeight: 35, targetReps: 12, restSec: 90 }
     ],
     optional: [
       { name: '레그프레스', tier: 'heavy', sets: 4, targetWeight: 140, targetReps: 10, restSec: 150 }
@@ -450,9 +479,22 @@ let restInterval = null;
 function loadData() {
   const raw = safeGet(STORAGE_KEY);
   if (raw) {
-    try { return JSON.parse(raw); } catch (e) {}
+    try {
+      const parsed = JSON.parse(raw);
+      // v1 -> v2 마이그레이션: 기존 운동 기록은 유지하고 루틴만 최신화
+      if ((parsed.schemaVersion || 1) < SCHEMA_VERSION) {
+        parsed.routines = JSON.parse(JSON.stringify(DEFAULT_ROUTINES));
+        parsed.schemaVersion = SCHEMA_VERSION;
+        const hasChecked = parsed.draft && parsed.draft.exercises && parsed.draft.exercises.some(e => e.sets.some(s => s.done));
+        if (!hasChecked) {
+          parsed.draft = null;
+        }
+      }
+      return parsed;
+    } catch (e) {}
   }
   return {
+    schemaVersion: SCHEMA_VERSION,
     routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)),
     weekNote: '',
     deadliftWeek: true,
@@ -469,20 +511,22 @@ function roundTo2_5(val) {
   return Math.max(0, Math.round(val / 2.5) * 2.5);
 }
 
-function buildWarmups(ex, isFirstExercise) {
+function buildWarmups(ex, isFirstMain) {
   const w = Number(ex.targetWeight) || 0;
   const tier = ex.tier || 'medium';
   const warmups = [];
 
+  if (ex.warmupOnly) return warmups;
+
   if (w === 0) {
-    if (isFirstExercise) {
+    if (isFirstMain) {
       warmups.push({ isWarmup: true, weight: 0, reps: Math.max(5, Math.floor((ex.targetReps || 8) * 0.6)), done: false });
     }
     return warmups;
   }
 
   if (tier === 'heavy') {
-    if (isFirstExercise) {
+    if (isFirstMain) {
       warmups.push({ isWarmup: true, weight: Math.min(20, roundTo2_5(w * 0.3)), reps: 10, done: false });
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.55), reps: 6, done: false });
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.78), reps: 3, done: false });
@@ -490,24 +534,44 @@ function buildWarmups(ex, isFirstExercise) {
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.6), reps: 6, done: false });
     }
   } else if (tier === 'medium') {
-    if (isFirstExercise) {
+    if (isFirstMain) {
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.5), reps: 10, done: false });
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.75), reps: 5, done: false });
     } else {
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.6), reps: 6, done: false });
     }
   } else if (tier === 'isolation') {
-    if (isFirstExercise) {
+    if (isFirstMain) {
       warmups.push({ isWarmup: true, weight: roundTo2_5(w * 0.55), reps: 12, done: false });
     }
   }
   return warmups;
 }
 
-function createExerciseInstance(template, isFirst) {
-  const warmups = buildWarmups(template, isFirst);
-  const mains = [];
+function createExerciseInstance(template, isFirstMain) {
   const count = template.sets || 3;
+  if (template.warmupOnly) {
+    const warmupSets = [];
+    for (let i = 0; i < count; i++) {
+      warmupSets.push({
+        isWarmup: true,
+        weight: Number(template.targetWeight) || 0,
+        reps: Number(template.targetReps) || 15,
+        done: false
+      });
+    }
+    return {
+      name: template.name,
+      tier: template.tier || 'isolation',
+      restSec: template.restSec || 45,
+      skipE1rm: Boolean(template.skipE1rm),
+      note: template.note || '',
+      sets: warmupSets
+    };
+  }
+
+  const warmups = buildWarmups(template, isFirstMain);
+  const mains = [];
   for (let i = 0; i < count; i++) {
     mains.push({
       isWarmup: false,
@@ -520,14 +584,31 @@ function createExerciseInstance(template, isFirst) {
     name: template.name,
     tier: template.tier || 'medium',
     restSec: template.restSec || 90,
+    skipE1rm: Boolean(template.skipE1rm),
+    note: template.note || '',
     sets: [...warmups, ...mains]
   };
 }
 
 function createDraftForSplit(splitKey) {
   const routine = appData.routines[splitKey];
-  const coreList = routine.core.filter(ex => !(ex.biweekly && !appData.deadliftWeek));
-  const exercises = coreList.map((ex, idx) => createExerciseInstance(ex, idx === 0));
+  const coreList = routine.core.filter(ex => {
+    if ((ex.biweekly || ex.onlyWhenDeadlift) && !appData.deadliftWeek) return false;
+    if (ex.onlyWhenNoDeadlift && appData.deadliftWeek) return false;
+    return true;
+  });
+
+  // 웜업 전용 종목(예: 이너타이/아웃타이)이 앞에 있더라도 첫 본운동(예: 스쿼트)에 정식 워밍업을 부여
+  let firstMainAssigned = false;
+  const exercises = coreList.map(ex => {
+    let isFirstMain = false;
+    if (!ex.warmupOnly && !firstMainAssigned) {
+      isFirstMain = true;
+      firstMainAssigned = true;
+    }
+    return createExerciseInstance(ex, isFirstMain);
+  });
+
   return {
     split: splitKey,
     date: getTodayStr(),
@@ -586,9 +667,9 @@ function init() {
     const hasChecked = appData.draft.exercises.some(e => e.sets.some(s => s.done));
     if (!hasChecked) appData.draft.date = getTodayStr();
   }
+  persist();
   renderAll();
   startRestTicker();
-  
   var verEl = document.getElementById('appVer');
   if (verEl) verEl.classList.add('ok');
 }
@@ -627,7 +708,7 @@ function renderSplitBar() {
   const dlBtn = document.getElementById('deadliftToggleBtn');
   if (appData.draft.split === 'back') {
     dlWrap.style.display = 'flex';
-    dlBtn.textContent = appData.deadliftWeek ? '데드리프트 주 (포함)' : '비-데드 주 (제외)';
+    dlBtn.textContent = appData.deadliftWeek ? '데드리프트 주 (1번 데드)' : '비-데드 주 (1번 바벨로우)';
     dlBtn.className = 'switch-btn ' + (appData.deadliftWeek ? 'on' : '');
   } else {
     dlWrap.style.display = 'none';
@@ -704,8 +785,10 @@ function calcExStats(ex) {
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
       vol += w * r;
-      const e1rm = r <= 1 ? w : w * (1 + r / 30);
-      if (e1rm > bestE1rm) bestE1rm = e1rm;
+      if (!ex.skipE1rm && r >= 1 && r <= 20) {
+        const e1rm = r <= 1 ? w : w * (1 + r / 30);
+        if (e1rm > bestE1rm) bestE1rm = e1rm;
+      }
     }
   });
   return { vol: Math.round(vol), bestE1rm: Math.round(bestE1rm * 10) / 10 };
@@ -736,6 +819,7 @@ function renderExercises() {
           <div>
             <div class="ex-name">${exIdx + 1}. ${ex.name}</div>
             <div class="ex-meta">목표 휴식 ${ex.restSec}초 · 본볼륨 ${stats.vol.toLocaleString()}kg${stats.bestE1rm > 0 ? ` · e1RM ${stats.bestE1rm}kg` : ''}</div>
+            ${ex.note ? `<div class="ex-note">${ex.note}</div>` : ''}
           </div>
           <div class="ex-actions">
             <button class="mini-btn" onclick="moveExercise(${exIdx}, -1)">▲</button>
@@ -748,8 +832,8 @@ function renderExercises() {
         </div>
         ${rowsHtml}
         <div class="ex-footer">
-          <button onclick="addSet(${exIdx}, true)">+ 워밍업</button>
-          <button onclick="addSet(${exIdx}, false)">+ 본세트</button>
+          <button onclick="addSet(${exIdx}, true)">+ 워밍업 (위)</button>
+          <button onclick="addSet(${exIdx}, false)">+ 본세트 (아래)</button>
         </div>
       </div>
     `;
@@ -774,8 +858,8 @@ function addOptionalExercise(name) {
   const routine = appData.routines[appData.draft.split];
   const found = [...(routine.optional || []), ...(routine.core || [])].find(e => e.name === name);
   if (!found) return;
-  const isFirst = appData.draft.exercises.length === 0;
-  appData.draft.exercises.push(createExerciseInstance(found, isFirst));
+  const isFirstMain = appData.draft.exercises.length === 0;
+  appData.draft.exercises.push(createExerciseInstance(found, isFirstMain));
   persist();
   renderExercises();
   renderOptionalChips();
@@ -785,8 +869,8 @@ function addCustomExercise() {
   const inp = document.getElementById('customExInput');
   const name = inp.value.trim();
   if (!name) return;
-  const isFirst = appData.draft.exercises.length === 0;
-  appData.draft.exercises.push(createExerciseInstance({ name, tier: 'medium', sets: 3, targetWeight: 20, targetReps: 10, restSec: 90 }, isFirst));
+  const isFirstMain = appData.draft.exercises.length === 0;
+  appData.draft.exercises.push(createExerciseInstance({ name, tier: 'medium', sets: 3, targetWeight: 20, targetReps: 10, restSec: 90 }, isFirstMain));
   inp.value = '';
   persist();
   renderExercises();
@@ -807,8 +891,25 @@ function toggleWarmupTag(exIdx, sIdx) {
 
 function addSet(exIdx, isWarmup) {
   const ex = appData.draft.exercises[exIdx];
-  const last = ex.sets[ex.sets.length - 1] || { weight: 20, reps: 10 };
-  ex.sets.push({ isWarmup, weight: last.weight, reps: last.reps, done: false });
+  if (isWarmup) {
+    // 본세트 시작 위치 바로 앞(기존 워밍업 줄의 맨 끝, 워밍업이 없으면 맨 위)에 삽입
+    let insertIdx = ex.sets.findIndex(s => !s.isWarmup);
+    if (insertIdx === -1) insertIdx = ex.sets.length;
+
+    let weight = 20;
+    let reps = 10;
+    if (insertIdx > 0) {
+      weight = ex.sets[insertIdx - 1].weight;
+      reps = ex.sets[insertIdx - 1].reps;
+    } else if (ex.sets.length > 0) {
+      weight = roundTo2_5((Number(ex.sets[0].weight) || 0) * 0.5);
+      reps = 10;
+    }
+    ex.sets.splice(insertIdx, 0, { isWarmup: true, weight, reps, done: false });
+  } else {
+    const last = ex.sets[ex.sets.length - 1] || { weight: 20, reps: 10 };
+    ex.sets.push({ isWarmup: false, weight: last.weight, reps: last.reps, done: false });
+  }
   persist();
   renderExercises();
 }
@@ -939,6 +1040,7 @@ function finishWorkout() {
     .map(ex => ({
       name: ex.name,
       restSec: ex.restSec,
+      skipE1rm: Boolean(ex.skipE1rm),
       sets: ex.sets.filter(s => s.done)
     }))
     .filter(ex => ex.sets.length > 0);
@@ -1002,6 +1104,15 @@ function resetCurrentWorkout(btn) {
   showToast('현재 입력을 초기화했습니다.');
 }
 
+function resetRoutinesToDefault(btn) {
+  if (!requireSecondTap(btn, '루틴 초기화?', '기본 루틴만 초기화 (운동 기록 유지)')) return;
+  appData.routines = JSON.parse(JSON.stringify(DEFAULT_ROUTINES));
+  appData.draft = createDraftForSplit(appData.draft.split);
+  persist();
+  renderAll();
+  showToast('기본 루틴으로 초기화했습니다. (기록 유지)');
+}
+
 function renderHistory() {
   document.getElementById('historyCount').textContent = appData.history.length;
   const clearAllBtn = document.getElementById('clearAllBtn');
@@ -1026,14 +1137,17 @@ function renderHistory() {
 
     const lines = h.exercises.map(ex => {
       const mainSets = ex.sets.filter(s => !s.isWarmup).map(s => `${s.weight}×${s.reps}`).join(', ');
-      const warmCount = ex.sets.filter(s => s.isWarmup).length;
-      return `• ${ex.name}${warmCount ? ` (W${warmCount})` : ''}: ${mainSets || '워밍업만'} [볼륨 ${ex.mainVolume}kg${ex.bestE1rm ? `, e1RM ${ex.bestE1rm}kg` : ''}]`;
+      const warmSets = ex.sets.filter(s => s.isWarmup).map(s => `${s.weight}×${s.reps}`).join(', ');
+      if (!mainSets && warmSets) {
+        return `• ${ex.name} (웜업): ${warmSets}`;
+      }
+      return `• ${ex.name}${warmSets ? ` (W${ex.sets.filter(s => s.isWarmup).length})` : ''}: ${mainSets} [볼륨 ${ex.mainVolume}kg${ex.bestE1rm ? `, e1RM ${ex.bestE1rm}kg` : ''}]`;
     }).join('\n');
 
     return `
       <div class="hist-item">
         <div class="hist-head">
-          <strong>${h.date} · ${SPLIT_LABELS[h.split]}${h.split === 'back' ? (h.deadliftWeek ? '(데드 주)' : '(비-데드 주)') : ''}</strong>
+          <strong>${h.date} · ${SPLIT_LABELS[h.split]}${h.split === 'back' ? (h.deadliftWeek ? '(데드 주)' : '(바벨로우 주)') : ''}</strong>
           <button class="danger-btn" onclick="deleteHistory(${idx}, this)">삭제</button>
         </div>
         <div class="hist-sub">
@@ -1096,8 +1210,8 @@ function copyGeminiReport() {
   }
 
   let md = `[운동 기록 분석 및 다음 주 루틴 추천 요청]\n`;
-  md += `- 분할: 5분할 (가슴/등/어깨/하체/팔), 등 데드리프트 격주 진행\n`;
-  md += `- 커스텀 종목 설명:\n`;
+  md += `- 분할: 5분할 (가슴/등/어깨/하체/팔), 등 데드리프트/바벨로우 격주 진행\n`;
+  md += `- 커스텀 종목 및 수행 방식 설명:\n`;
   Object.entries(CUSTOM_EXERCISE_NOTES).forEach(([k, v]) => {
     md += `  * ${k}: ${v}\n`;
   });
@@ -1107,13 +1221,17 @@ function copyGeminiReport() {
   recent.forEach(h => {
     const totalMin = Math.round(h.totalSec / 60);
     const restMin = Math.round(h.totalRestSec / 60);
-    md += `\n### ${h.date} | ${SPLIT_LABELS[h.split]}${h.split === 'back' ? (h.deadliftWeek ? ' (데드 주)' : ' (비-데드 주)') : ''}\n`;
+    md += `\n### ${h.date} | ${SPLIT_LABELS[h.split]}${h.split === 'back' ? (h.deadliftWeek ? ' (데드 주)' : ' (바벨로우 주)') : ''}\n`;
     md += `- 컨디션: 수면 점수 ${h.sleepScore ?? '미입력'}점, 수면 시간 ${h.sleepHours ?? '미입력'}시간, 체중 ${h.bodyWeight ?? '미입력'}kg${h.conditionMemo ? `, 메모: ${h.conditionMemo}` : ''}\n`;
     md += `- 시간: 총 ${totalMin}분 (기록된 휴식 약 ${restMin}분, 휴식 비중 ${h.restRatio}%) | 총 본세트 볼륨: ${h.totalMainVolume}kg\n`;
     h.exercises.forEach(ex => {
       const warms = ex.sets.filter(s => s.isWarmup).map(s => `${s.weight}×${s.reps}`).join(', ');
       const mains = ex.sets.filter(s => !s.isWarmup).map(s => `${s.weight}×${s.reps}`).join(', ');
-      md += `  * ${ex.name}: 본세트 [${mains}]${warms ? ` / W[${warms}]` : ''} (볼륨 ${ex.mainVolume}kg, e1RM ${ex.bestE1rm}kg)\n`;
+      if (!mains && warms) {
+        md += `  * ${ex.name}: 웜업 전용 [${warms}]\n`;
+      } else {
+        md += `  * ${ex.name}: 본세트 [${mains}]${warms ? ` / W[${warms}]` : ''} (볼륨 ${ex.mainVolume}kg${ex.bestE1rm ? `, e1RM ${ex.bestE1rm}kg` : ''})\n`;
+      }
     });
   });
 
