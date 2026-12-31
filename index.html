@@ -218,7 +218,7 @@ overflow: hidden; text-overflow: ellipsis;
 
 <main>
 <div id="storageWarn" class="storage-warn">
-파일 앱(content://)으로 직접 열어 브라우저 자동 저장이 제한됩니다. 테스트는 가능하지만 탭을 닫으면 기록이 사라지니, 실사용 시에는 GitHub Pages나 로컬 서버(http/https)로 여시거나 백업 저장을 이용해 주세요.
+브라우저 저장소(localStorage)가 차단된 환경입니다. 탭을 닫으면 기록이 사라지니 HTTPS 주소에서 열어 주세요.
 </div>
 
 <!-- 1. 오늘 운동 탭 -->
@@ -331,6 +331,7 @@ overflow: hidden; text-overflow: ellipsis;
 
 <script>
 const STORAGE_KEY = 'workout_log_v1_data';
+const CODE_FENCE = String.fromCharCode(96, 96, 96);
 
 const SPLIT_LABELS = {
 chest: '가슴',
@@ -406,7 +407,6 @@ optional: []
 }
 };
 
-// 안전한 localStorage 접근 (content:// 에서도 크래시 방지)
 function checkStorage() {
 try {
 const k = 'workout_ls_test';
@@ -541,7 +541,6 @@ const found = appData.history.find(h => h.bodyWeight !== null && h.bodyWeight !=
 return found ? found.bodyWeight : null;
 }
 
-// 2번 탭 확인 유틸 (모바일 confirm 팝업 차단 우회)
 function requireSecondTap(btn, confirmText, normalText) {
 if (btn.dataset.confirming === '1') {
 clearTimeout(btn._confirmTimer);
@@ -1072,7 +1071,19 @@ md += \n---\n위 데이터를 바탕으로 다음 항목을 분석해줘:\n;
 md += 1. 수면 점수·시간 수치 및 체중 변화와 퍼포먼스(볼륨·e1RM·자중운동)·휴식 비중의 상관관계\n;
 md += 2. 다음 주 훈련 방향 (고중량 저반복 vs 저중량 고반복, 디로딩 필요 여부, 종목 추가/삭제/순서 조정)\n;
 md += 3. 마지막에 내 운동 앱에 바로 붙여넣을 수 있도록 아래 형식의 순수 JSON 코드 블록을 출력해줘 (tier는 heavy/medium/isolation 중 택1, 수정할 부위만 넣어도 됨):\n\n;
-md += 'json\n'; md += JSON.stringify({ weekNote: "수면 평균 78점, 체중 79.5kg 기준: 벤치프레스 115kg 유지, 스쿼트 92.5kg 시도", routines: { chest: { core: [ { name: "벤치프레스", tier: "heavy", sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 }, { name: "딥스", tier: "medium", sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 } ] } } }, null, 2); md += '\n\n';
+md += CODE_FENCE + 'json\n';
+md += JSON.stringify({
+weekNote: "수면 평균 78점, 체중 79.5kg 기준: 벤치프레스 115kg 유지, 스쿼트 92.5kg 시도",
+routines: {
+chest: {
+core: [
+{ name: "벤치프레스", tier: "heavy", sets: 4, targetWeight: 115, targetReps: 4, restSec: 180 },
+{ name: "딥스", tier: "medium", sets: 4, targetWeight: 0, targetReps: 10, restSec: 120 }
+ ]
+}
+}
+}, null, 2);
+md += '\n' + CODE_FENCE + '\n';
 
 copyTextSafe(md);
 }
@@ -1080,7 +1091,9 @@ copyTextSafe(md);
 function applyGeminiPlan() {
 let raw = document.getElementById('planJsonInput').value.trim();
 if (!raw) { showToast('JSON을 붙여넣어 주세요.'); return; }
-raw = raw.replace(/^(?:json)?\s*/i, '').replace(/\s*$`/i, '').trim();
+const startFenceRe = new RegExp('^' + CODE_FENCE + '(?:json)?\s*', 'i');
+const endFenceRe = new RegExp('\s*' + CODE_FENCE + '$`', 'i');
+raw = raw.replace(startFenceRe, '').replace(endFenceRe, '').trim();
 
 try {
 const parsed = JSON.parse(raw);
